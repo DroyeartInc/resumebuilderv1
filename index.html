@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Builder</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px);} to { opacity: 1; transform: translateY(0);} }
+        .editor-panel, .preview-panel {
+            background: white; border-radius: 15px; box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            padding: 30px; max-height: 90vh; overflow-y: auto;
+        }
+        .editor-panel h1 {
+            color: #333; margin-bottom: 25px; font-size: 28px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .section { margin-bottom: 25px; padding: 20px; background: #f8f9fa; border-radius: 10px; border-left: 4px solid #667eea; }
+        .section h3 { color: #555; margin-bottom: 15px; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+        .section h3::before { content: '\25B8'; color: #667eea; font-weight: bold; }
+        .style-controls { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #e0e0e0; }
+        .style-controls h4 { font-size: 14px; color: #666; margin-bottom: 10px; }
+        .style-row, .type-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px; }
+        .color-input-group { display: flex; align-items: center; gap: 10px; }
+        .color-input-group label { font-size: 12px; color: #666; margin: 0; }
+        input[type="color"] { width: 40px; height: 40px; border: 2px solid #e0e0e0; border-radius: 8px; cursor: pointer; }
+        select { width: 100%; padding: 10px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px; background: white; cursor: pointer; }
+        input, textarea {
+            width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px;
+            transition: all 0.3s ease; font-family: inherit;
+        }
+        input:focus, textarea:focus, select:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 3px rgba(102,126,234,0.1); }
+        textarea { resize: vertical; min-height: 100px; }
+        label { display: block; margin-bottom: 5px; color: #666; font-weight: 500; font-size: 14px; }
+        .input-group { margin-bottom: 15px; }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .btn {
+            padding: 10px 20px; background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; border-radius: 8px;
+            cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.3s ease; margin-top: 10px;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(102,126,234,0.3); }
+        .btn-remove { background: linear-gradient(135deg, #f093fb, #f5576c); margin-left: 10px; }
+        .btn-download { width: 100%; padding: 15px; font-size: 16px; margin-top: 20px; background: linear-gradient(135deg, #56ab2f, #a8e063); }
+        .btn-pdf { width: 100%; padding: 15px; font-size: 16px; margin-top: 10px; background: linear-gradient(135deg, #0ba360, #3cba92); }
+        .experience-item, .education-item { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #e0e0e0; }
+
+        /* Resume Preview */
+        .resume-preview { font-family: 'Georgia', serif; line-height: 1.6; color: #333; }
+        .resume-header { text-align: center; border-bottom: 3px solid #333; padding-bottom: 15px; margin-bottom: 20px; }
+        .resume-name { font-weight: bold; color: #000; margin-bottom: 10px; }
+        .resume-contact { font-size: 12px; color: #555; }
+        .resume-section { margin-bottom: 20px; }
+        .resume-section-title {
+            font-weight: bold; color: #fff; text-transform: uppercase;
+            padding: 8px 15px; margin-bottom: 10px; margin-left: -15px; margin-right: -15px;
+        }
+        .resume-section-title.align-left { text-align: left; }
+        .resume-section-title.align-center { text-align: center; }
+        .resume-section-title.align-right { text-align: right; }
+        .resume-job { margin-bottom: 15px; }
+        .resume-job-title { font-weight: bold; color: #000; }
+        .resume-company { font-style: italic; color: #555; margin-bottom: 5px; }
+        .resume-bullets { list-style-type: none; padding-left: 0; }
+        .resume-bullets li { position: relative; padding-left: 20px; margin-bottom: 5px; line-height: 1.5; font-size: 12px; }
+        .resume-bullets li::before { content: '\2022'; position: absolute; left: 5px; }
+        .resume-skills-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 15px; line-height: 1.3; }
+        .skill-item { padding: 1px 0; font-size: 12px; }
+        @media (max-width: 1024px) { .container { grid-template-columns: 1fr; } .resume-skills-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 600px) { .resume-skills-grid { grid-template-columns: 1fr; } }
+        @media print {
+            body { background: white; padding: 0; }
+            .editor-panel { display: none; }
+            .preview-panel { box-shadow: none; padding: 0; max-height: none; }
+            .container { display: block; }
+            .resume-section-title { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .resume-section, .resume-job { page-break-inside: avoid; }
+            @page { size: Letter; margin: 0.5in; }
+        }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <aside class="editor-panel" aria-label="Resume editor">
+            <h1>Resume Builder</h1>
+
+            <div class="section">
+                <h3>Style Settings</h3>
+                <div class="style-controls">
+                    <h4>Section Header Styling</h4>
+                    <div class="style-row">
+                        <div class="color-input-group">
+                            <label for="sectionBgColor">Background Color:</label>
+                            <input type="color" id="sectionBgColor" value="#2c3e50">
+                        </div>
+                        <div class="input-group" style="margin:0;">
+                            <label for="titleAlignment" style="font-size:12px;">Title Alignment:</label>
+                            <select id="titleAlignment">
+                                <option value="left">Left</option>
+                                <option value="center">Center</option>
+                                <option value="right">Right</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="type-row">
+                        <div class="input-group" style="margin:0;">
+                            <label for="titleFontFamily" style="font-size:12px;">Title Font</label>
+                            <select id="titleFontFamily">
+                                <option value="'Georgia', serif">Georgia (serif)</option>
+                                <option value="'Times New Roman', Times, serif">Times New Roman (serif)</option>
+                                <option value="Garamond, 'Times New Roman', serif">Garamond (serif)</option>
+                                <option value="Arial, Helvetica, sans-serif">Arial (sans)</option>
+                                <option value="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Segoe UI (sans)</option>
+                                <option value="Roboto, 'Helvetica Neue', Arial, sans-serif">Roboto (sans)</option>
+                                <option value="Calibri, 'Segoe UI', sans-serif">Calibri (sans)</option>
+                                <option value="Cambria, Georgia, serif">Cambria (serif)</option>
+                                <option value="'Trebuchet MS', 'Segoe UI', sans-serif">Trebuchet MS (sans)</option>
+                                <option value="Tahoma, 'Segoe UI', sans-serif">Tahoma (sans)</option>
+                            </select>
+                        </div>
+                        <div class="input-group" style="margin:0;">
+                            <label for="titleFontSize" style="font-size:12px;">Title Font Size</label>
+                            <select id="titleFontSize">
+                                <option>12</option><option selected>14</option><option>16</option><option>18</option><option>20</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>Contact Information</h3>
+                <div class="type-row">
+                    <div class="input-group" style="margin:0;">
+                        <label for="headerFontFamily">Header Font</label>
+                        <select id="headerFontFamily">
+                            <option value="'Georgia', serif" selected>Georgia (serif)</option>
+                            <option value="'Times New Roman', Times, serif">Times New Roman (serif)</option>
+                            <option value="Garamond, 'Times New Roman', serif">Garamond (serif)</option>
+                            <option value="Arial, Helvetica, sans-serif">Arial (sans)</option>
+                            <option value="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Segoe UI (sans)</option>
+                            <option value="Roboto, 'Helvetica Neue', Arial, sans-serif">Roboto (sans)</option>
+                            <option value="Calibri, 'Segoe UI', sans-serif">Calibri (sans)</option>
+                            <option value="Cambria, Georgia, serif">Cambria (serif)</option>
+                            <option value="'Trebuchet MS', 'Segoe UI', sans-serif">Trebuchet MS (sans)</option>
+                            <option value="Tahoma, 'Segoe UI', sans-serif">Tahoma (sans)</option>
+                        </select>
+                    </div>
+                    <div class="input-group" style="margin:0;">
+                        <label for="headerFontSize">Header Font Size</label>
+                        <select id="headerFontSize">
+                            <option>10</option><option>11</option><option selected>12</option><option>13</option><option>14</option><option>15</option><option>16</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label for="fullName">Full Name</label>
+                    <input type="text" id="fullName" value="HANNAH IDOWU">
+                </div>
+                <div class="row">
+                    <div class="input-group">
+                        <label for="location">Location</label>
+                        <input type="text" id="location" value="Bellevue, WA 98004">
+                    </div>
+                    <div class="input-group">
+                        <label for="phone">Phone</label>
+                        <input type="text" id="phone" value="425-786-7187">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="input-group">
+                        <label for="email">Email</label>
+                        <input type="email" id="email" value="imoleayoidowu255@gmail.com">
+                    </div>
+                    <div class="input-group">
+                        <label for="linkedin">LinkedIn</label>
+                        <input type="text" id="linkedin" value="linkedin.com/in/imoleayo-hannah-idowu">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>Professional Summary</h3>
+                <div class="type-row">
+                    <div class="input-group" style="margin:0;">
+                        <label for="summaryFontFamily">Summary Font</label>
+                        <select id="summaryFontFamily">
+                            <option value="'Georgia', serif" selected>Georgia (serif)</option>
+                            <option value="'Times New Roman', Times, serif">Times New Roman (serif)</option>
+                            <option value="Garamond, 'Times New Roman', serif">Garamond (serif)</option>
+                            <option value="Arial, Helvetica, sans-serif">Arial (sans)</option>
+                            <option value="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Segoe UI (sans)</option>
+                            <option value="Roboto, 'Helvetica Neue', Arial, sans-serif">Roboto (sans)</option>
+                            <option value="Calibri, 'Segoe UI', sans-serif">Calibri (sans)</option>
+                            <option value="Cambria, Georgia, serif">Cambria (serif)</option>
+                            <option value="'Trebuchet MS', 'Segoe UI', sans-serif">Trebuchet MS (sans)</option>
+                            <option value="Tahoma, 'Segoe UI', sans-serif">Tahoma (sans)</option>
+                        </select>
+                    </div>
+                    <div class="input-group" style="margin:0;">
+                        <label for="summaryFontSize">Summary Font Size</label>
+                        <select id="summaryFontSize">
+                            <option>10</option><option>11</option><option selected>12</option><option>13</option><option>14</option><option>15</option><option>16</option>
+                        </select>
+                    </div>
+                </div>
+                <label for="summary" class="sr-only" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">Professional Summary</label>
+                <textarea id="summary" rows="4">Retail and operations leader with 7+ years driving store operations, sales growth, and team development in high-volume environments. Proven success running multi-unit retail businesses, full P&L oversight, consultative selling, merchandising, and operational excellence with KPI-driven execution. Strong financial acumen and planning, coaching managers and supervisors to deliver YOY sales and margin improvements, and building customer-centric, community-engaged cultures that serve small business customers with total solutions. Recent experience further sharpened performance management, cross-functional leadership, safety/compliance, and continuous improvement.</textarea>
+            </div>
+
+            <div class="section">
+                <h3>Core Competencies</h3>
+                <div class="type-row">
+                    <div class="input-group" style="margin:0;">
+                        <label for="skillsFontFamily">Skills Font</label>
+                        <select id="skillsFontFamily">
+                            <option value="'Georgia', serif" selected>Georgia (serif)</option>
+                            <option value="'Times New Roman', Times, serif">Times New Roman (serif)</option>
+                            <option value="Garamond, 'Times New Roman', serif">Garamond (serif)</option>
+                            <option value="Arial, Helvetica, sans-serif">Arial (sans)</option>
+                            <option value="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Segoe UI (sans)</option>
+                            <option value="Roboto, 'Helvetica Neue', Arial, sans-serif">Roboto (sans)</option>
+                            <option value="Calibri, 'Segoe UI', sans-serif">Calibri (sans)</option>
+                            <option value="Cambria, Georgia, serif">Cambria (serif)</option>
+                            <option value="'Trebuchet MS', 'Segoe UI', sans-serif">Trebuchet MS (sans)</option>
+                            <option value="Tahoma, 'Segoe UI', sans-serif">Tahoma (sans)</option>
+                        </select>
+                    </div>
+                    <div class="input-group" style="margin:0;">
+                        <label for="skillsFontSize">Skills Font Size</label>
+                        <select id="skillsFontSize">
+                            <option>10</option><option>11</option><option selected>12</option><option>13</option><option>14</option><option>15</option><option>16</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label for="skills">Enter skills separated by commas, semicolons, new lines, hyphens, or bullets (•) — displayed in 3 columns</label>
+                    <textarea id="skills" rows="4" placeholder="Skill 1, Skill 2; Skill 3
+Skill 4 - Skill 5 • Skill 6">Retail General Management • Store Operations • P&amp;L/Budget Ownership • Financial Analysis &amp; Planning • Consultative Selling/Total Solutions • Customer Experience/Customer Centricity • Merchandising &amp; Visual Standards • Inventory Management &amp; Loss Prevention (Shrink) • KPI Management &amp; Operational Excellence • Team Leadership, Hiring, Coaching &amp; Development • Scheduling/Labor Planning • Community Engagement &amp; B2B/Small Business Outreach • Safety &amp; Compliance • Continuous Improvement/Lean Thinking</textarea>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>Professional Experience</h3>
+                <div class="type-row">
+                    <div class="input-group" style="margin:0;">
+                        <label for="expFontFamily">Experience Font</label>
+                        <select id="expFontFamily">
+                            <option value="'Georgia', serif" selected>Georgia (serif)</option>
+                            <option value="'Times New Roman', Times, serif">Times New Roman (serif)</option>
+                            <option value="Garamond, 'Times New Roman', serif">Garamond (serif)</option>
+                            <option value="Arial, Helvetica, sans-serif">Arial (sans)</option>
+                            <option value="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Segoe UI (sans)</option>
+                            <option value="Roboto, 'Helvetica Neue', Arial, sans-serif">Roboto (sans)</option>
+                            <option value="Calibri, 'Segoe UI', sans-serif">Calibri (sans)</option>
+                            <option value="Cambria, Georgia, serif">Cambria (serif)</option>
+                            <option value="'Trebuchet MS', 'Segoe UI', sans-serif">Trebuchet MS (sans)</option>
+                            <option value="Tahoma, 'Segoe UI', sans-serif">Tahoma (sans)</option>
+                        </select>
+                    </div>
+                    <div class="input-group" style="margin:0;">
+                        <label for="expFontSize">Experience Font Size</label>
+                        <select id="expFontSize">
+                            <option>10</option><option>11</option><option selected>12</option><option>13</option><option>14</option><option>15</option><option>16</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="experienceContainer"></div>
+                <button class="btn" id="addExperienceBtn">+ Add Experience</button>
+            </div>
+
+            <div class="section">
+                <h3>Education</h3>
+                <div class="type-row">
+                    <div class="input-group" style="margin:0;">
+                        <label for="eduFontFamily">Education Font</label>
+                        <select id="eduFontFamily">
+                            <option value="'Georgia', serif" selected>Georgia (serif)</option>
+                            <option value="'Times New Roman', Times, serif">Times New Roman (serif)</option>
+                            <option value="Garamond, 'Times New Roman', serif">Garamond (serif)</option>
+                            <option value="Arial, Helvetica, sans-serif">Arial (sans)</option>
+                            <option value="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">Segoe UI (sans)</option>
+                            <option value="Roboto, 'Helvetica Neue', Arial, sans-serif">Roboto (sans)</option>
+                            <option value="Calibri, 'Segoe UI', sans-serif">Calibri (sans)</option>
+                            <option value="Cambria, Georgia, serif">Cambria (serif)</option>
+                            <option value="'Trebuchet MS', 'Segoe UI', sans-serif">Trebuchet MS (sans)</option>
+                            <option value="Tahoma, 'Segoe UI', sans-serif">Tahoma (sans)</option>
+                        </select>
+                    </div>
+                    <div class="input-group" style="margin:0;">
+                        <label for="eduFontSize">Education Font Size</label>
+                        <select id="eduFontSize">
+                            <option>10</option><option>11</option><option selected>12</option><option>13</option><option>14</option><option>15</option><option>16</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="educationContainer"></div>
+                <button class="btn" id="addEducationBtn">+ Add Education</button>
+            </div>
+
+            <button class="btn btn-download" id="downloadBtn">Download Resume (HTML)</button>
+            <button class="btn btn-pdf" id="downloadPdfBtn">Download as PDF</button>
+        </aside>
+
+        <section class="preview-panel" aria-label="Resume preview">
+            <h2 style="margin-bottom: 20px; color: #333;">Preview</h2>
+            <div id="resumePreview" class="resume-preview" aria-live="polite"></div>
+        </section>
+    </main>
+
+    <script>
+        // Escape helper to prevent XSS
+        function esc(s) {
+            return String(s).replace(/[&<>"']/g, m => ({
+                '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+            }[m]));
+        }
+        function pickTextColor(bg) {
+            const c = (bg || '#000000').replace('#','');
+            const r = parseInt(c.substr(0,2),16), g = parseInt(c.substr(2,2),16), b = parseInt(c.substr(4,2),16);
+            const yiq = ((r*299)+(g*587)+(b*114))/1000;
+            return yiq >= 128 ? '#000' : '#fff';
+        }
+        function getSanitizedTel(tel) {
+            const digits = String(tel).replace(/[^+\d]/g, ''); return digits || '';
+        }
+        function linkify(value, type) {
+            const s = String(value || '').trim(); if (!s) return '';
+            if (type === 'email') return `<a href="mailto:${esc(s)}">${esc(s)}</a>`;
+            if (type === 'tel') { const t = getSanitizedTel(s); return t ? `<a href="tel:${esc(t)}">${esc(s)}</a>` : esc(s); }
+            if (type === 'url') { const href = s.startsWith('http') ? s : `https://${s}`; return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(s)}</a>`; }
+            return esc(s);
+        }
+
+        const resumeData = {
+            experiences: [
+                {
+                    title: "Store Manager (General Manager equivalent)",
+                    company: "Mobilia, Toronto, ON",
+                    dates: "Sep 2019 – Jul 2021",
+                    bullets: [
+                        "Directed end-to-end store operations, sales, merchandising, inventory control, and customer experience for a high-volume furniture and home décor location; led 23 sales associates and 4 warehouse staff.",
+                        "Owned P&L, set KPIs, and drove consultative selling that lifted average transaction value by 8% and achieved $10.2M in revenue, exceeding target by 15% and delivering 26% YoY growth.",
+                        "Built a customer-centric, total-solutions culture (product, delivery/assembly, design consults) that improved in-store close rates and increased online close ratios by 68% through a location-led virtual shopping experience.",
+                        "Improved inventory accuracy and loss prevention, reducing shrink by 12% and earning top inventory health scores companywide; executed visual merchandising standards and floor resets to drive conversion.",
+                        "Reengineered inter-store logistics and delivery processes, achieving zero pickup failures, a 4% reduction in delivery misses, and $42K in annual inventory damage cost savings.",
+                        "Hired, trained, and coached the sales team on consultative selling, solution bundling, and customer service excellence; established accountability routines (daily huddles/scorecards) to ensure flawless execution."
+                    ]
+                },
+                {
+                    title: "Area Manager (Multi-Unit)",
+                    company: "Bluenotes, Ottawa, ON",
+                    dates: "Aug 2018 – May 2019",
+                    bullets: [
+                        "Led multi-unit retail operations across six locations (4,000–6,000 sq. ft., $4–$7M per store), providing full P&L oversight, staffing, merchandising, and KPI management; delivered a 20% increase in area sales in Q1 2019.",
+                        "Drove operational excellence through structured planning, analysis, and execution, outperforming forecast by 5% in Q4 2018; implemented 20 merchandising programs to increase market share and customer satisfaction.",
+                        "Coached and developed 6 Store Managers, 6 Assistant Managers, and 48 associates, strengthening consultative selling behaviors, staffing effectiveness, and retention.",
+                        "Reduced shrink from 4.8% to 1.2% through loss prevention training, camera installations, and bag-check procedures; raised operational compliance and audit readiness across all locations.",
+                        "Built local community presence via events and partnerships; supported small-business customers with tailored solutions within assortment and services."
+                    ]
+                },
+                {
+                    title: "Operations Manager",
+                    company: "Zum Services, Greater Seattle, WA",
+                    dates: "Oct 2023 – Feb 2025",
+                    bullets: [
+                        "Led day-to-day operations across 1,000+ routes, partnering with front-line leaders and cross-functional teams (product, engineering, sales) to drive KPI attainment and operational excellence.",
+                        "Improved arrival and yard departure compliance to 96% and 95%; enhanced safety and audit readiness with a 6% YoY compliance score improvement.",
+                        "Built accountable, high-performing teams—supported recruitment/onboarding of 50+ drivers, reducing vacancy by 20%; established coaching routines and performance dashboards.",
+                        "Streamlined routes with district partners, reducing mileage by 7% and costs by 5% monthly; improved customer satisfaction by 16% through issue resolution and stakeholder engagement."
+                    ]
+                }
+            ],
+            education: [
+                { degree: "Bachelor of Commerce, Honors in Supply Chain Management", school: "Algonquin College", dates: "" }
+            ]
+        };
+
+        let experienceCount = 0;
+        let educationCount = 0;
+
+        function addExperience(data = null) {
+            const container = document.getElementById('experienceContainer');
+            const id = experienceCount++;
+            const expDiv = document.createElement('div');
+            expDiv.className = 'experience-item';
+            expDiv.innerHTML = `
+                <div class="input-group">
+                    <label for="expTitle${id}">Job Title</label>
+                    <input type="text" id="expTitle${id}" class="exp-title" value="${data ? esc(data.title) : ''}">
+                </div>
+                <div class="input-group">
+                    <label for="expCompany${id}">Company & Location</label>
+                    <input type="text" id="expCompany${id}" class="exp-company" value="${data ? esc(data.company) : ''}">
+                </div>
+                <div class="input-group">
+                    <label for="expDates${id}">Dates</label>
+                    <input type="text" id="expDates${id}" class="exp-dates" value="${data ? esc(data.dates) : ''}">
+                </div>
+                <div class="input-group">
+                    <label for="expBullets${id}">Achievements (one per line)</label>
+                    <textarea id="expBullets${id}" class="exp-bullets" rows="6">${data ? data.bullets.map(esc).join('\n') : ''}</textarea>
+                </div>
+                <button type="button" class="btn btn-remove" data-remove="experience">Remove</button>
+            `;
+            container.appendChild(expDiv);
+            updatePreview();
+        }
+
+        function addEducation(data = null) {
+            const container = document.getElementById('educationContainer');
+            const id = educationCount++;
+            const eduDiv = document.createElement('div');
+            eduDiv.className = 'education-item';
+            eduDiv.innerHTML = `
+                <div class="input-group">
+                    <label for="eduDegree${id}">Degree/Certificate</label>
+                    <input type="text" id="eduDegree${id}" class="edu-degree" value="${data ? esc(data.degree) : ''}">
+                </div>
+                <div class="input-group">
+                    <label for="eduSchool${id}">School/Institution</label>
+                    <input type="text" id="eduSchool${id}" class="edu-school" value="${data ? esc(data.school) : ''}">
+                </div>
+                <div class="input-group">
+                    <label for="eduDates${id}">Dates (optional)</label>
+                    <input type="text" id="eduDates${id}" class="edu-dates" value="${data ? esc(data.dates) : ''}">
+                </div>
+                <button type="button" class="btn btn-remove" data-remove="education">Remove</button>
+            `;
+            container.appendChild(eduDiv);
+            updatePreview();
+        }
+
+        function readTypography() {
+            return {
+                titleFontFamily: document.getElementById('titleFontFamily').value,
+                titleFontSize: Number(document.getElementById('titleFontSize').value || 14),
+                headerFontFamily: document.getElementById('headerFontFamily').value,
+                headerFontSize: Number(document.getElementById('headerFontSize').value || 12),
+                summaryFontFamily: document.getElementById('summaryFontFamily').value,
+                summaryFontSize: Number(document.getElementById('summaryFontSize').value || 12),
+                skillsFontFamily: document.getElementById('skillsFontFamily').value,
+                skillsFontSize: Number(document.getElementById('skillsFontSize').value || 12),
+                expFontFamily: document.getElementById('expFontFamily').value,
+                expFontSize: Number(document.getElementById('expFontSize').value || 12),
+                eduFontFamily: document.getElementById('eduFontFamily').value,
+                eduFontSize: Number(document.getElementById('eduFontSize').value || 12),
+            };
+        }
+
+        function applyTitleStyle(alignment, bgColor, textColor, typo) {
+            return `class="resume-section-title align-${esc(alignment)}" style="background-color:${esc(bgColor)};color:${esc(textColor)};font-family:${esc(typo.titleFontFamily)};font-size:${esc(typo.titleFontSize)}px"`;
+        }
+
+        function updatePreview() {
+            const preview = document.getElementById('resumePreview');
+
+            const name = document.getElementById('fullName').value;
+            const location = document.getElementById('location').value;
+            const phone = document.getElementById('phone').value;
+            const email = document.getElementById('email').value;
+            const linkedin = document.getElementById('linkedin').value;
+
+            const summary = document.getElementById('summary').value;
+            const skillsRaw = document.getElementById('skills').value;
+
+            const bgColor = document.getElementById('sectionBgColor').value;
+            const alignment = document.getElementById('titleAlignment').value;
+            const textColor = pickTextColor(bgColor);
+            const typo = readTypography();
+            const nameSize = typo.headerFontSize + 16;
+
+            const emailLink = linkify(email, 'email');
+            const phoneLink = linkify(phone, 'tel');
+            const liLink = linkedin ? linkify(linkedin, 'url') : '';
+
+            let html = `
+                <div class="resume-header" style="font-family:${esc(typo.headerFontFamily)};font-size:${esc(typo.headerFontSize)}px">
+                    <div class="resume-name" style="font-size:${esc(nameSize)}px">${esc(name)}</div>
+                    <div class="resume-contact">${esc(location)} | ${phoneLink} | ${emailLink}${liLink ? ' | ' + liLink : ''}</div>
+                </div>
+            `;
+
+            if (summary && summary.trim()) {
+                html += `
+                    <div class="resume-section sec-summary" style="font-family:${esc(typo.summaryFontFamily)};font-size:${esc(typo.summaryFontSize)}px">
+                        <div ${applyTitleStyle(alignment, bgColor, textColor, typo)}>Professional Summary</div>
+                        <div>${esc(summary).replace(/\n/g, '<br>')}</div>
+                    </div>
+                `;
+            }
+
+            const skillItems = String(skillsRaw)
+                .split(/[•·;,\n|\-]+/u)
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            if (skillItems.length) {
+                html += `
+                    <div class="resume-section sec-skills" style="font-family:${esc(typo.skillsFontFamily)};font-size:${esc(typo.skillsFontSize)}px">
+                        <div ${applyTitleStyle(alignment, bgColor, textColor, typo)}>Core Competencies</div>
+                        <div class="resume-skills-grid">
+                            ${skillItems.map(skill => `<div class="skill-item">${esc(skill)}</div>`).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            const expItems = document.querySelectorAll('.experience-item');
+            if (expItems.length > 0) {
+                html += `
+                    <div class="resume-section sec-experience" style="font-family:${esc(typo.expFontFamily)};font-size:${esc(typo.expFontSize)}px">
+                        <div ${applyTitleStyle(alignment, bgColor, textColor, typo)}>Professional Experience</div>
+                `;
+                expItems.forEach(item => {
+                    const title = item.querySelector('.exp-title')?.value || '';
+                    const company = item.querySelector('.exp-company')?.value || '';
+                    const dates = item.querySelector('.exp-dates')?.value || '';
+                    const bullets = (item.querySelector('.exp-bullets')?.value || '')
+                        .split('\n').map(b => b.trim()).filter(Boolean);
+                    if (title || company || bullets.length) {
+                        html += `
+                            <div class="resume-job">
+                                <div class="resume-job-title" style="font-size:${esc(typo.expFontSize + 2)}px">${esc(title)}</div>
+                                <div class="resume-company" style="font-size:${esc(typo.expFontSize - 1)}px">${esc(company)}${dates ? ' | ' + esc(dates) : ''}</div>
+                                ${bullets.length ? `<ul class="resume-bullets">${bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
+                            </div>
+                        `;
+                    }
+                });
+                html += `</div>`;
+            }
+
+            const eduItems = document.querySelectorAll('.education-item');
+            if (eduItems.length > 0) {
+                html += `
+                    <div class="resume-section sec-education" style="font-family:${esc(typo.eduFontFamily)};font-size:${esc(typo.eduFontSize)}px">
+                        <div ${applyTitleStyle(alignment, bgColor, textColor, typo)}>Education</div>
+                `;
+                eduItems.forEach(item => {
+                    const degree = item.querySelector('.edu-degree')?.value || '';
+                    const school = item.querySelector('.edu-school')?.value || '';
+                    const dates = item.querySelector('.edu-dates')?.value || '';
+                    if (degree || school) {
+                        html += `
+                            <div style="margin-bottom: 10px;">
+                                <div style="font-weight: bold; font-size:${esc(typo.eduFontSize + 1)}px">${esc(degree)}</div>
+                                <div style="font-style: italic; font-size:${esc(typo.eduFontSize)}px">${esc(school)}${dates ? ' | ' + esc(dates) : ''}</div>
+                            </div>
+                        `;
+                    }
+                });
+                html += `</div>`;
+            }
+
+            preview.innerHTML = html;
+            saveState();
+        }
+
+        function downloadResume() {
+            const resumeContent = document.getElementById('resumePreview').innerHTML;
+            const name = document.getElementById('fullName').value || 'Resume';
+            const html = `
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>${esc(name)} - Resume</title>
+                    <style>
+                        body { font-family: 'Georgia', serif; line-height: 1.6; color: #333; max-width: 800px; margin: 0 auto; padding: 40px 60px; }
+                        .resume-header { text-align: center; border-bottom: 3px solid #333; padding-bottom: 15px; margin-bottom: 20px; }
+                        .resume-name { font-weight: bold; color: #000; margin-bottom: 10px; }
+                        .resume-contact { color: #555; }
+                        .resume-section { margin-bottom: 20px; }
+                        .resume-section-title { color: #fff; text-transform: uppercase; padding: 8px 15px; margin-bottom: 10px; margin-left:-15px; margin-right:-15px; font-weight: bold; }
+                        .resume-section-title.align-left { text-align: left; }
+                        .resume-section-title.align-center { text-align: center; }
+                        .resume-section-title.align-right { text-align: right; }
+                        .resume-job { margin-bottom: 15px; }
+                        .resume-job-title { font-weight: bold; color: #000; }
+                        .resume-company { font-style: italic; color: #555; margin-bottom: 5px; }
+                        .resume-bullets { list-style-type: none; padding-left: 0; }
+                        .resume-bullets li { position: relative; padding-left: 20px; margin-bottom: 5px; line-height: 1.5; }
+                        .resume-bullets li::before { content: '\\2022'; position: absolute; left: 5px; }
+                        .resume-skills-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 15px; line-height: 1.3; }
+                        .skill-item { padding: 1px 0; }
+                        @media print {
+                            body { padding: 20px; }
+                            .resume-section-title { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                            .resume-section, .resume-job { page-break-inside: avoid; }
+                            @page { size: Letter; margin: 0.5in; }
+                        }
+                    </style>
+                </head>
+                <body>${resumeContent}</body>
+                </html>
+            `;
+            const blob = new Blob([html], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${name.replace(/\s+/g, '_')}_Resume.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function downloadPdf() {
+            window.print();
+        }
+
+        function saveState() {
+            const state = {
+                fullName: document.getElementById('fullName').value,
+                location: document.getElementById('location').value,
+                phone: document.getElementById('phone').value,
+                email: document.getElementById('email').value,
+                linkedin: document.getElementById('linkedin').value,
+                summary: document.getElementById('summary').value,
+                skills: document.getElementById('skills').value,
+                sectionBgColor: document.getElementById('sectionBgColor').value,
+                titleAlignment: document.getElementById('titleAlignment').value,
+                titleFontFamily: document.getElementById('titleFontFamily').value,
+                titleFontSize: document.getElementById('titleFontSize').value,
+                headerFontFamily: document.getElementById('headerFontFamily').value,
+                headerFontSize: document.getElementById('headerFontSize').value,
+                summaryFontFamily: document.getElementById('summaryFontFamily').value,
+                summaryFontSize: document.getElementById('summaryFontSize').value,
+                skillsFontFamily: document.getElementById('skillsFontFamily').value,
+                skillsFontSize: document.getElementById('skillsFontSize').value,
+                expFontFamily: document.getElementById('expFontFamily').value,
+                expFontSize: document.getElementById('expFontSize').value,
+                eduFontFamily: document.getElementById('eduFontFamily').value,
+                eduFontSize: document.getElementById('eduFontSize').value,
+                experiences: Array.from(document.querySelectorAll('.experience-item')).map(item => ({
+                    title: item.querySelector('.exp-title')?.value || '',
+                    company: item.querySelector('.exp-company')?.value || '',
+                    dates: item.querySelector('.exp-dates')?.value || '',
+                    bullets: item.querySelector('.exp-bullets')?.value || ''
+                })),
+                education: Array.from(document.querySelectorAll('.education-item')).map(item => ({
+                    degree: item.querySelector('.edu-degree')?.value || '',
+                    school: item.querySelector('.edu-school')?.value || '',
+                    dates: item.querySelector('.edu-dates')?.value || ''
+                }))
+            };
+            try { localStorage.setItem('resumeState', JSON.stringify(state)); } catch(e) {}
+        }
+
+        function restoreState() {
+            try {
+                const raw = localStorage.getItem('resumeState');
+                if (!raw) return false;
+                const state = JSON.parse(raw);
+                if (!state) return false;
+
+                document.getElementById('fullName').value = state.fullName || '';
+                document.getElementById('location').value = state.location || '';
+                document.getElementById('phone').value = state.phone || '';
+                document.getElementById('email').value = state.email || '';
+                document.getElementById('linkedin').value = state.linkedin || '';
+                document.getElementById('summary').value = state.summary || '';
+                document.getElementById('skills').value = state.skills || '';
+                document.getElementById('sectionBgColor').value = state.sectionBgColor || '#2c3e50';
+                document.getElementById('titleAlignment').value = state.titleAlignment || 'left';
+
+                document.getElementById('titleFontFamily').value = state.titleFontFamily || "'Georgia', serif";
+                document.getElementById('titleFontSize').value = state.titleFontSize || '14';
+                document.getElementById('headerFontFamily').value = state.headerFontFamily || "'Georgia', serif";
+                document.getElementById('headerFontSize').value = state.headerFontSize || '12';
+                document.getElementById('summaryFontFamily').value = state.summaryFontFamily || "'Georgia', serif";
+                document.getElementById('summaryFontSize').value = state.summaryFontSize || '12';
+                document.getElementById('skillsFontFamily').value = state.skillsFontFamily || "'Georgia', serif";
+                document.getElementById('skillsFontSize').value = state.skillsFontSize || '12';
+                document.getElementById('expFontFamily').value = state.expFontFamily || "'Georgia', serif";
+                document.getElementById('expFontSize').value = state.expFontSize || '12';
+                document.getElementById('eduFontFamily').value = state.eduFontFamily || "'Georgia', serif";
+                document.getElementById('eduFontSize').value = state.eduFontSize || '12';
+
+                document.getElementById('experienceContainer').innerHTML = '';
+                experienceCount = 0;
+                (state.experiences || []).forEach(exp => addExperience({
+                    title: exp.title, company: exp.company, dates: exp.dates,
+                    bullets: (exp.bullets || '').split('\n').filter(Boolean)
+                }));
+
+                document.getElementById('educationContainer').innerHTML = '';
+                educationCount = 0;
+                (state.education || []).forEach(edu => addEducation({
+                    degree: edu.degree, school: edu.school, dates: edu.dates
+                }));
+
+                return true;
+            } catch(e) { return false; }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const restored = restoreState();
+            if (!restored) {
+                resumeData.experiences.forEach(exp => addExperience(exp));
+                resumeData.education.forEach(edu => addEducation(edu));
+            }
+
+            const panel = document.querySelector('.editor-panel');
+            panel.addEventListener('input', (e) => {
+                if (e.target.matches('input, textarea, select')) updatePreview();
+            });
+            panel.addEventListener('change', (e) => {
+                if (e.target.matches('input[type="color"], select')) updatePreview();
+            });
+
+            document.getElementById('addExperienceBtn').addEventListener('click', () => addExperience());
+            document.getElementById('addEducationBtn').addEventListener('click', () => addEducation());
+            document.getElementById('downloadBtn').addEventListener('click', downloadResume);
+            document.getElementById('downloadPdfBtn').addEventListener('click', downloadPdf);
+
+            document.getElementById('experienceContainer').addEventListener('click', (e) => {
+                if (e.target.matches('[data-remove="experience"]')) {
+                    e.target.closest('.experience-item')?.remove();
+                    updatePreview();
+                }
+            });
+            document.getElementById('educationContainer').addEventListener('click', (e) => {
+                if (e.target.matches('[data-remove="education"]')) {
+                    e.target.closest('.education-item')?.remove();
+                    updatePreview();
+                }
+            });
+
+            updatePreview();
+        });
+    </script>
+</body>
+</html>
